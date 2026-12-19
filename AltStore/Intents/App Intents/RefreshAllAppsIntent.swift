@@ -48,8 +48,7 @@ struct InstallIPAIntent: AppIntent, ProgressReportingIntent
 
     init()
     {
-        self.progress.completedUnitCount = 0
-        self.progress.totalUnitCount = 1
+
     }
 
     func perform() async throws -> some IntentResult
@@ -85,7 +84,7 @@ struct InstallIPAIntent: AppIntent, ProgressReportingIntent
 }
 
 
-@available(iOS 17.0, tvOS 17.0, *)
+@available(iOS 16.0, tvOS 16.0, *)
 extension RefreshAllAppsIntent
 {
     private actor OperationActor
@@ -99,8 +98,8 @@ extension RefreshAllAppsIntent
     }
 }
 
-@available(iOS 17.0, tvOS 17.0, *)
-struct RefreshAllAppsIntent: AppIntent, CustomIntentMigratedAppIntent, PredictableIntent, ProgressReportingIntent, ForegroundContinuableIntent
+@available(iOS 16.0, tvOS 16.0, *)
+struct RefreshAllAppsIntent: AppIntent, CustomIntentMigratedAppIntent, PredictableIntent
 {
     static let intentClassName = "RefreshAllIntent"
     
@@ -141,38 +140,7 @@ struct RefreshAllAppsIntent: AppIntent, CustomIntentMigratedAppIntent, Predictab
     {
         do
         {
-            // Request foreground execution at ~27 seconds to gracefully handle timeout.
-            let deadline: ContinuousClock.Instant = .now + .seconds(27)
-            
-            try await withThrowingTaskGroup(of: Void.self) { taskGroup in
-                taskGroup.addTask {
-                    try await self.refreshAllApps()
-                }
-                
-                taskGroup.addTask {
-                    try await Task.sleep(until: deadline)
-                    throw OperationError.timedOut
-                }
-                
-                do
-                {
-                    for try await _ in taskGroup.prefix(1)
-                    {
-                        // We only care about the first child task to complete.
-                        taskGroup.cancelAll()
-                        break
-                    }
-                }
-                catch OperationError.timedOut
-                {
-                    // We took too long to finish and return the final result,
-                    // so we'll now present a normal notification when finished.
-                    let operation = await self.operationActor.operation
-                    operation?.presentsFinishedNotification = true
-                    
-                    try await self.requestToContinueInForeground()
-                }
-            }
+            try await self.refreshAllApps()
             
             return .result(dialog: "All apps have been refreshed.")
         }
@@ -184,7 +152,7 @@ struct RefreshAllAppsIntent: AppIntent, CustomIntentMigratedAppIntent, Predictab
     }
 }
 
-@available(iOS 17.0, tvOS 17.0, *)
+@available(iOS 16.0, tvOS 16.0, *)
 private extension RefreshAllAppsIntent
 {
     func refreshAllApps() async throws
@@ -225,7 +193,7 @@ private extension RefreshAllAppsIntent
             
             operation.ignoresServerNotFoundError = false
             
-            self.progress.addChild(operation.progress, withPendingUnitCount: 1)
+
             
             Task {
                 await self.operationActor.set(operation)
